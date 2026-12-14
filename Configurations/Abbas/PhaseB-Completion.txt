@@ -1,0 +1,90 @@
+! =====================================================================
+! Phase B completion - verification first, then shut unused interfaces
+! Owner:   M. Abbas (23P-90046)
+! File:    Packet-Tracer/Enterprise-Network.pkt
+! Where:   Click the router > CLI tab > press Enter until "R1>" (or R2>/R3>)
+! =====================================================================
+!
+! The interface IP addresses and DCE clock rates are ALREADY saved in
+! the routers (applied earlier from R1.txt / R2.txt / R3.txt).
+! Do NOT paste R1.txt-R3.txt again. Only run the steps below.
+!
+! ---------------------------------------------------------------------
+! STEP 1 - VERIFY (run on EACH router: R1, R2, R3) - changes nothing
+! ---------------------------------------------------------------------
+! Copy the complete output of each command and send it back.
+!
+enable
+show ip interface brief
+show cdp neighbors
+show controllers Serial0/0/0
+show controllers Serial0/0/1
+!
+! Expected (to be confirmed from your output):
+!   R1: Gi0/1 192.168.40.1 up/up, Gi0/2 192.168.10.1 up/up,
+!       Se0/0/0 10.0.12.1 up/up, Se0/0/1 10.0.13.1 up/up,
+!       Gi0/0 unassigned down/down (no cable)
+!       show controllers: both serials "DCE", clock rate 64000
+!   R2: Gi0/2 192.168.20.1 up/up, Se0/0/0 10.0.12.2 up/up,
+!       Se0/0/1 10.0.23.1 up/up, Gi0/0 + Gi0/1 unassigned down/down
+!       show controllers: Se0/0/0 "DTE", Se0/0/1 "DCE" clock rate 64000
+!   R3: Gi0/0 203.0.113.2 up/up, Gi0/2 192.168.30.1 up/up,
+!       Se0/0/0 10.0.13.2 up/up, Se0/0/1 10.0.23.2 up/up,
+!       Gi0/1 unassigned down/down
+!       show controllers: both serials "DTE"
+!   show cdp neighbors: lists only the expected neighbours. No neighbour
+!   may appear on the "unused" ports listed in STEP 3.
+!
+! Directly-connected ping tests (each should return !!!!! after the
+! first ARP timeout, which may show as .!!!!):
+!   On R1:  ping 10.0.12.2      ping 10.0.13.2
+!   On R2:  ping 10.0.23.2
+!   On R3:  ping 203.0.113.10   (only AFTER Server1 is corrected -
+!                                see Configurations/Saif/External-Server.txt)
+!
+! ---------------------------------------------------------------------
+! STEP 2 - Correct Server1 (GUI) - see Configurations/Saif/External-Server.txt
+! ---------------------------------------------------------------------
+!
+! ---------------------------------------------------------------------
+! STEP 3 - SHUT UNUSED INTERFACES
+!          RUN ONLY AFTER the STEP 1 output has been reviewed and
+!          confirms these ports are unassigned, down/down and have
+!          no CDP neighbour.
+! ---------------------------------------------------------------------
+!
+! ----- On R1 (Router0) -----
+configure terminal
+interface GigabitEthernet0/0
+ description UNUSED
+ shutdown
+ exit
+end
+write memory
+!
+! ----- On R2 (Router1) -----
+configure terminal
+interface GigabitEthernet0/0
+ description UNUSED
+ shutdown
+ exit
+interface GigabitEthernet0/1
+ description UNUSED
+ shutdown
+ exit
+end
+write memory
+!
+! ----- On R3 (Router2) -----
+configure terminal
+interface GigabitEthernet0/1
+ description UNUSED
+ shutdown
+ exit
+end
+write memory
+!
+! After STEP 3, run "show ip interface brief" again on each router:
+! the unused ports must now show "administratively down  down".
+!
+! Finally: File > Save in Packet Tracer (keep name Enterprise-Network.pkt).

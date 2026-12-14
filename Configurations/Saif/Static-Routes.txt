@@ -1,0 +1,32 @@
+! =====================================================================
+! Phase C - Static default route on R3 (edge router)
+! Owners:  Saif ur Rehman (23P-0635) with M. Abbas (23P-90046)
+! Status:  PREPARED - do NOT apply until Phase B is signed off
+! Where:   Router2 (R3) > CLI tab
+! =====================================================================
+!
+! PURPOSE
+!  R3 Gi0/0 (203.0.113.2/24) is the organisation's only exit to the
+!  external network. R3 gets a static default route pointing out of
+!  Gi0/0. OSPF on R3 ("default-information originate", see
+!  Configurations/Abbas/OSPF.txt) then advertises this default to R1 and
+!  R2 as O*E2 0.0.0.0/0. 203.0.113.0/24 itself is never put into OSPF,
+!  so NAT on R3 (Phase F) is the only boundary between inside and outside.
+!
+!  An exit interface is used instead of a next-hop address because the
+!  external segment has no upstream router: Server1 is an end host.
+!
+! Apply this BEFORE the R3 OSPF block, so the default exists when
+! "default-information originate" is entered.
+!
+! No other static routes are needed: OSPF covers all internal networks.
+!
+enable
+configure terminal
+ip route 0.0.0.0 0.0.0.0 GigabitEthernet0/0
+end
+write memory
+!
+! VERIFY on R3:
+!   show ip route static
+!   Expected:  S*   0.0.0.0/0 is directly connected, GigabitEthernet0/0

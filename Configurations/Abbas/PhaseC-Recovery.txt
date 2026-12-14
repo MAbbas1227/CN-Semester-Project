@@ -1,0 +1,192 @@
+! =====================================================================
+! Phase C RECOVERY PROCEDURE - static default route + OSPF Area 0
+! Owner:  M. Abbas (23P-90046)   (R3 static route: Saif ur Rehman)
+! Date:   2026-12-14
+! =====================================================================
+!
+! DIAGNOSIS (from the saved Enterprise-Network.pkt, 13:25:44)
+!  - Running AND startup configs of R1, R2, R3 contain NO "router ospf"
+!    and NO "ip route". Packet Tracer's command log (548 entries,
+!    6-14 Dec) shows that no router ospf / network / router-id /
+!    passive-interface / default-information / ip route command was
+!    ever entered on any router. The only configuration change on
+!    14 Dec was "shutdown" on R1 Gi0/0.
+!  - At 13:23:40 R1 ran "show ip ospf neighbor / show ip protocols /
+!    show ip route" with OSPF not configured -> empty neighbour table,
+!    only C/L routes, "Gateway of last resort is not set".
+!    That output is CORRECT for a router without OSPF.
+!  - At 13:07 and 13:24, copied R1 output was pasted INTO the R2 and R3
+!    CLI windows. Those lines were executed as commands (rejected, or
+!    turned into harmless "connect"/"logout"/"ping" attempts in user
+!    mode). No configuration was changed by them.
+!  - When several show commands were pasted at once, every long output
+!    stopped at "--More--", which swallowed the "s" of the next line
+!    ("how controllers ..." appears 9 times in the log). Fix: run
+!    "terminal length 0" first (Step 0 below).
+!
+! RULES WHILE APPLYING
+!  1. Before pasting, check the prompt shows the right router name
+!     (R1#, R2#, R3#). Paste ONLY that router's block.
+!  2. Paste one block at a time. Never paste show output into a CLI.
+!  3. Copy outputs with the CLI window's "Copy" button and paste them
+!     into a text file named after the router (R1-PhaseC.txt, ...).
+!
+! ORDER:  Step 0 (all) > 1 R3 static > 2 R1 > 3 R2 > 4 R3 OSPF > 5 final
+!
+! =====================================================================
+! STEP 0 - on EACH router (R1, R2, R3): disable paging (not saved)
+! =====================================================================
+enable
+terminal length 0
+!
+! =====================================================================
+! STEP 1 - R3 (Router2): static default route
+! =====================================================================
+configure terminal
+ip route 0.0.0.0 0.0.0.0 GigabitEthernet0/0
+end
+!
+! VERIFY on R3:
+show ip route static
+!   Expected:  S*    0.0.0.0/0 is directly connected, GigabitEthernet0/0
+!   and in "show ip route":  Gateway of last resort is 0.0.0.0 to network 0.0.0.0
+!
+! =====================================================================
+! STEP 2 - R1 (Router0): OSPF
+! =====================================================================
+configure terminal
+router ospf 1
+ router-id 1.1.1.1
+ network 192.168.10.0 0.0.0.255 area 0
+ network 192.168.40.0 0.0.0.255 area 0
+ network 10.0.12.0 0.0.0.3 area 0
+ network 10.0.13.0 0.0.0.3 area 0
+ passive-interface GigabitEthernet0/1
+ passive-interface GigabitEthernet0/2
+ end
+!
+! VERIFY on R1:
+show ip protocols
+!   Expected: Routing Protocol is "ospf 1" / Router ID 1.1.1.1 /
+!   Routing for Networks: the 4 networks above, all "area 0" /
+!   Passive Interface(s): GigabitEthernet0/1, GigabitEthernet0/2
+show ip ospf interface Serial0/0/0
+!   Expected: "Internet address is 10.0.12.1/30, Area 0",
+!   "Network Type POINT-TO-POINT", "Hello 10, Dead 40"
+!   Neighbours: NONE yet - R2 and R3 have no OSPF. This is normal.
+!
+! =====================================================================
+! STEP 3 - R2 (Router1): OSPF
+! =====================================================================
+configure terminal
+router ospf 1
+ router-id 2.2.2.2
+ network 192.168.20.0 0.0.0.255 area 0
+ network 10.0.12.0 0.0.0.3 area 0
+ network 10.0.23.0 0.0.0.3 area 0
+ passive-interface GigabitEthernet0/2
+ end
+!
+! Console message expected within ~10-40 s (on R1 and R2):
+!   %OSPF-5-ADJCHG: Process 1, Nbr 1.1.1.1 on Serial0/0/0 from LOADING to FULL, Loading Done
+!
+! VERIFY on R2:
+show ip ospf neighbor
+!   Expected:
+!   Neighbor ID  Pri  State     Dead Time  Address     Interface
+!   1.1.1.1        0  FULL/  -  00:00:3x   10.0.12.1   Serial0/0/0
+show ip route ospf
+!   Expected: O 192.168.10.0/24 and O 192.168.40.0/24 via 10.0.12.1,
+!             O 10.0.13.0/30 via 10.0.12.1
+!
+! =====================================================================
+! STEP 4 - R3 (Router2): OSPF + advertise the default route
+! =====================================================================
+configure terminal
+router ospf 1
+ router-id 3.3.3.3
+ network 192.168.30.0 0.0.0.255 area 0
+ network 10.0.13.0 0.0.0.3 area 0
+ network 10.0.23.0 0.0.0.3 area 0
+ passive-interface GigabitEthernet0/2
+ default-information originate
+ end
+!
+! (No network statement for 203.0.113.0 - intentional.)
+!
+! VERIFY on R3:
+show ip ospf neighbor
+!   Expected (2 lines, both FULL/  -):
+!   1.1.1.1  0  FULL/  -  ...  10.0.13.1  Serial0/0/0
+!   2.2.2.2  0  FULL/  -  ...  10.0.23.1  Serial0/0/1
+show ip protocols
+!   Expected: Router ID 3.3.3.3, "It is an autonomous system boundary
+!   router", 3 networks area 0, Passive Interface GigabitEthernet0/2
+!
+! =====================================================================
+! STEP 5 - FINAL VERIFICATION + SAVE
+! =====================================================================
+! On R1, R2, R3 (one command at a time, copy each output):
+show ip ospf neighbor
+show ip protocols
+show ip route
+!
+! Expected show ip route:
+!   R1: Gateway of last resort is 10.0.13.2 to network 0.0.0.0
+!       O    10.0.23.0/30 [110/128] via 10.0.12.2, Serial0/0/0
+!                         [110/128] via 10.0.13.2, Serial0/0/1
+!       O    192.168.20.0/24 [110/65] via 10.0.12.2, Serial0/0/0
+!       O    192.168.30.0/24 [110/65] via 10.0.13.2, Serial0/0/1
+!       O*E2 0.0.0.0/0 [110/1] via 10.0.13.2, Serial0/0/1
+!       (no 203.0.113.0 entry)
+!   R2: Gateway of last resort is 10.0.23.2 to network 0.0.0.0
+!       O    10.0.13.0/30 [110/128] via 10.0.12.1 and via 10.0.23.2
+!       O    192.168.10.0/24 [110/65] via 10.0.12.1, Serial0/0/0
+!       O    192.168.30.0/24 [110/65] via 10.0.23.2, Serial0/0/1
+!       O    192.168.40.0/24 [110/65] via 10.0.12.1, Serial0/0/0
+!       O*E2 0.0.0.0/0 [110/1] via 10.0.23.2, Serial0/0/1
+!   R3: Gateway of last resort is 0.0.0.0 to network 0.0.0.0
+!       O    10.0.12.0/30 [110/128] via 10.0.13.1 and via 10.0.23.1
+!       O    192.168.10.0/24 [110/65] via 10.0.13.1, Serial0/0/0
+!       O    192.168.20.0/24 [110/65] via 10.0.23.1, Serial0/0/1
+!       O    192.168.40.0/24 [110/65] via 10.0.13.1, Serial0/0/0
+!       S*   0.0.0.0/0 is directly connected, GigabitEthernet0/0
+!       C    203.0.113.0/24 is directly connected, GigabitEthernet0/0
+!
+! Server0 > Desktop > Command Prompt (one at a time):
+!   ping 192.168.20.1
+!   ping 192.168.30.1
+!   ping 203.0.113.10
+!   tracert 192.168.30.1     (expected hops: 192.168.40.1, 192.168.30.1)
+!
+! Save ONLY after the checks pass - on each router:
+write memory
+! then Packet Tracer: File > Save.
+!
+! =====================================================================
+! TROUBLESHOOTING - if a neighbour does not reach FULL
+! =====================================================================
+! a) Wait: OSPF needs up to ~40 s. In Realtime mode you can click
+!    "Fast Forward Time" (bottom bar) a few times.
+! b) show ip interface brief
+!      Both serial ends must be "up  up". If "down", check the cable
+!      and that the DCE end still has "clock rate 64000".
+! c) show ip ospf interface Serial0/0/x   (on BOTH ends of the link)
+!      "%OSPF: OSPF not enabled on ..."  -> network statement missing or
+!        wrong wildcard; compare with "show ip protocols".
+!      "Area" must be 0 on both ends.
+!      "No Hellos (Passive interface)"  -> a serial was made passive by
+!        mistake: router ospf 1 / no passive-interface Serial0/0/x
+!      Hello 10 / Dead 40 must match on both ends.
+! d) show ip protocols -> check the Router ID. Two routers with the
+!    same ID never become FULL. If the ID is wrong:
+!      router ospf 1 / router-id X.X.X.X / end / clear ip ospf process
+!      (answer "yes")
+! e) State stuck in INIT -> hellos received but not seen back; check
+!    the other end's network statement/passive interface.
+! f) No O*E2 default on R1/R2 -> on R3 check "show ip route static"
+!    shows S* 0.0.0.0/0 and "show ip protocols" shows "autonomous
+!    system boundary router"; re-enter "default-information originate".
+! g) Typing mistake inside router ospf -> remove it with "no" plus the
+!    same command, e.g.  no network 10.0.12.0 0.0.0.3 area 1
+! =====================================================================

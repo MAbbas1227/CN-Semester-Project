@@ -1,0 +1,120 @@
+! =====================================================================
+! Phase C - OSPF Area 0 (process 1) for R1, R2, R3
+! Owner:   M. Abbas (23P-90046)
+! Status:  PREPARED - reference config. To APPLY it, follow the
+!          step-by-step Configurations/Abbas/PhaseC-Recovery.txt
+!          (do not paste this whole file into one router).
+! Where:   Click router > CLI tab > Enter until "Rx>" appears
+! =====================================================================
+!
+! DESIGN (based on the actual integrated topology)
+!  - Server LAN 192.168.40.0/24 is on R1 Gi0/1 (NOT on R2), so R1
+!    advertises it together with Dept 1 (R1 Gi0/2).
+!  - Router IDs are set manually: R1 1.1.1.1, R2 2.2.2.2, R3 3.3.3.3.
+!    They are configured before any "network" statement, so OSPF
+!    starts with the correct ID and no "clear ip ospf process" is needed.
+!  - All LAN interfaces are passive: their subnets are still advertised,
+!    but no OSPF hellos are sent to PCs or servers.
+!  - Only the 3 serial /30 links form adjacencies (HDLC point-to-point:
+!    no DR/BDR election, so neighbors show "FULL/  -").
+!  - 203.0.113.0/24 (R3 Gi0/0) is NOT advertised. Internal routers
+!    reach the external network only through the default route that
+!    R3 injects ("default-information originate"); see
+!    Configurations/Saif/Static-Routes.txt.
+!  - Wildcard = inverse mask: /24 -> 0.0.0.255, /30 -> 0.0.0.3
+!
+! EXECUTION ORDER
+!   1. R3: static default route (Configurations/Saif/Static-Routes.txt)
+!   2. R1 OSPF  3. R2 OSPF  4. R3 OSPF (includes default-information originate)
+!   5. Verification (bottom of this file)
+!
+! =====================================================================
+! R1 (Router0)
+! =====================================================================
+enable
+configure terminal
+router ospf 1
+ router-id 1.1.1.1
+ network 192.168.10.0 0.0.0.255 area 0
+ network 192.168.40.0 0.0.0.255 area 0
+ network 10.0.12.0 0.0.0.3 area 0
+ network 10.0.13.0 0.0.0.3 area 0
+ passive-interface GigabitEthernet0/1
+ passive-interface GigabitEthernet0/2
+ exit
+end
+write memory
+!
+! =====================================================================
+! R2 (Router1)
+! =====================================================================
+enable
+configure terminal
+router ospf 1
+ router-id 2.2.2.2
+ network 192.168.20.0 0.0.0.255 area 0
+ network 10.0.12.0 0.0.0.3 area 0
+ network 10.0.23.0 0.0.0.3 area 0
+ passive-interface GigabitEthernet0/2
+ exit
+end
+write memory
+!
+! =====================================================================
+! R3 (Router2)  - apply the static default route FIRST
+! =====================================================================
+enable
+configure terminal
+router ospf 1
+ router-id 3.3.3.3
+ network 192.168.30.0 0.0.0.255 area 0
+ network 10.0.13.0 0.0.0.3 area 0
+ network 10.0.23.0 0.0.0.3 area 0
+ passive-interface GigabitEthernet0/2
+ default-information originate
+ exit
+end
+write memory
+!
+! Note: no network statement for 203.0.113.0 - intentional.
+!
+! =====================================================================
+! VERIFICATION (wait ~40 s after the last router for adjacencies)
+! =====================================================================
+! On R1, R2 and R3:
+!   show ip ospf neighbor
+!   show ip protocols
+!   show ip route
+!   show ip ospf interface        (optional: cost, passive state)
+!
+! Expected show ip route (all serials default to cost 64, LAN cost 1):
+!   R1: O 192.168.20.0/24 [110/65] via 10.0.12.2 (Se0/0/0)
+!       O 192.168.30.0/24 [110/65] via 10.0.13.2 (Se0/0/1)
+!       O 10.0.23.0/30    [110/128] via 10.0.12.2 AND via 10.0.13.2
+!                         (two equal-cost paths - correct, not an error)
+!       O*E2 0.0.0.0/0    [110/1] via 10.0.13.2
+!   R2: O 192.168.10.0/24 [110/65] via 10.0.12.1
+!       O 192.168.40.0/24 [110/65] via 10.0.12.1
+!       O 192.168.30.0/24 [110/65] via 10.0.23.2
+!       O 10.0.13.0/30    [110/128] via 10.0.12.1 AND via 10.0.23.2
+!       O*E2 0.0.0.0/0    [110/1] via 10.0.23.2
+!   R3: O 192.168.10.0/24 [110/65] via 10.0.13.1
+!       O 192.168.40.0/24 [110/65] via 10.0.13.1
+!       O 192.168.20.0/24 [110/65] via 10.0.23.1
+!       O 10.0.12.0/30    [110/128] via 10.0.13.1 AND via 10.0.23.1
+!       S* 0.0.0.0/0 is directly connected, GigabitEthernet0/0
+!       C  203.0.113.0/24 is directly connected, GigabitEthernet0/0
+!   R1 and R2 must NOT contain 203.0.113.0/24.
+!   "Gateway of last resort" must be set on all three routers.
+!
+! Server0 > Desktop > Command Prompt:
+!   ping 192.168.20.1
+!   ping 192.168.30.1
+!   ping 203.0.113.10
+!   tracert 192.168.30.1   (expected: 1 = 192.168.40.1, 2 = 192.168.30.1,
+!                           i.e. the direct R1-R3 link, not via R2)
+!
+! NOTE: Server0 -> 203.0.113.10 succeeds BEFORE NAT exists, because R3
+! knows every internal route through OSPF and routes the replies back.
+! NAT (Phase F) is proven with "show ip nat translations", not with ping.
+! (The first ping to each destination may lose 1 packet to ARP.)
