@@ -1,0 +1,41 @@
+! =====================================================================
+! Device: R3 (Packet Tracer Name: Router2, Model: Cisco 2911 + HWIC-2T)
+! Owner:  M. Abbas (23P-90046)
+! Phase:  Phase B - Basic Device & Interface IP Addressing
+! =====================================================================
+
+enable
+configure terminal
+!
+hostname R3
+no ip domain-lookup
+!
+! --- Department 3 LAN Interface ---
+interface GigabitEthernet0/2
+ description LAN - Department 3 (Switch3 Fa2/1)
+ ip address 192.168.30.1 255.255.255.0
+ no shutdown
+ exit
+!
+! --- External Network Interface ---
+interface GigabitEthernet0/0
+ description External - Link to External Server (Server1 Fa0)
+ ip address 203.0.113.2 255.255.255.0
+ no shutdown
+ exit
+!
+! --- Serial WAN Backbone Interfaces (HWIC-2T Slot 0/0) ---
+interface Serial0/0/0
+ description WAN - Link to R1 (DTE)
+ ip address 10.0.13.2 255.255.255.252
+ no shutdown
+ exit
+!
+interface Serial0/0/1
+ description WAN - Link to R2 (DTE)
+ ip address 10.0.23.2 255.255.255.252
+ no shutdown
+ exit
+!
+end
+write memory

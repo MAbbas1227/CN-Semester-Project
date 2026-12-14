@@ -1,0 +1,42 @@
+! =====================================================================
+! Device: R1 (Packet Tracer Name: Router0, Model: Cisco 2911 + HWIC-2T)
+! Owner:  M. Abbas (23P-90046)
+! Phase:  Phase B - Basic Device & Interface IP Addressing
+! =====================================================================
+
+enable
+configure terminal
+!
+hostname R1
+no ip domain-lookup
+!
+! --- Departmental & Server LAN Interfaces ---
+interface GigabitEthernet0/2
+ description LAN - Department 1 (Switch0 Fa2/1)
+ ip address 192.168.10.1 255.255.255.0
+ no shutdown
+ exit
+!
+interface GigabitEthernet0/1
+ description LAN - Central Server Network (Switch1 Fa2/1)
+ ip address 192.168.40.1 255.255.255.0
+ no shutdown
+ exit
+!
+! --- Serial WAN Backbone Interfaces (HWIC-2T Slot 0/0) ---
+interface Serial0/0/0
+ description WAN - Link to R2 (DCE)
+ ip address 10.0.12.1 255.255.255.252
+ clock rate 64000
+ no shutdown
+ exit
+!
+interface Serial0/0/1
+ description WAN - Link to R3 (DCE)
+ ip address 10.0.13.1 255.255.255.252
+ clock rate 64000
+ no shutdown
+ exit
+!
+end
+write memory

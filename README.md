@@ -127,17 +127,17 @@ The following is the initial proposed addressing plan. The team must use this co
 | R1–R2 | 10.0.12.0/30 | 255.255.255.252 | N/A |
 | R1–R3 | 10.0.13.0/30 | 255.255.255.252 | N/A |
 | R2–R3 | 10.0.23.0/30 | 255.255.255.252 | N/A |
-| External Network | 203.0.113.0/24 | 255.255.255.0 | 203.0.113.1 |
+| External Network | 203.0.113.0/24 | 255.255.255.0 | 203.0.113.2 |
 
 ### Router-to-Router IP Assignments
 
 | Link | First Router | Second Router |
 |---|---|---|
-| R1–R2 | R1: 10.0.12.1 | R2: 10.0.12.2 |
-| R1–R3 | R1: 10.0.13.1 | R3: 10.0.13.2 |
-| R2–R3 | R2: 10.0.23.1 | R3: 10.0.23.2 |
+| R1–R2 | R1 (`Serial0/0/0`, DCE): 10.0.12.1 | R2 (`Serial0/0/0`, DTE): 10.0.12.2 |
+| R1–R3 | R1 (`Serial0/0/1`, DCE): 10.0.13.1 | R3 (`Serial0/0/0`, DTE): 10.0.13.2 |
+| R2–R3 | R2 (`Serial0/0/1`, DCE): 10.0.23.1 | R3 (`Serial0/0/1`, DTE): 10.0.23.2 |
 
-### Central Server
+### Central Server (`Server0`)
 
 | Setting | Value |
 |---|---|
@@ -147,7 +147,34 @@ The following is the initial proposed addressing plan. The team must use this co
 | DNS Address | 192.168.40.10 |
 | Services | DHCP and DNS |
 
-The external addressing and router port assignments will be finalized during topology implementation.
+### External Server (`Server1`)
+
+| Setting | Value |
+|---|---|
+| IP Address | 203.0.113.10 |
+| Subnet Mask | 255.255.255.0 |
+| Default Gateway | 203.0.113.2 |
+| Connected Interface | R3 (`Router2`) `GigabitEthernet0/0` (Crossover) |
+
+### Finalized Physical Hardware & Interface Assignments (`Packet-Tracer/Enterprise-Network.pkt`)
+
+Each Cisco 2911 router (`Router0` = R1, `Router1` = R2, `Router2` = R3) has one **`HWIC-2T`** dual-serial module installed in Slot `0/0` (`Serial0/0/0` and `Serial0/0/1`), freeing the built-in GigabitEthernet ports for LAN and external connections:
+
+| Device (PT Name) | Interface | Connected To | Cable / Role | Target IP / Subnet |
+|---|---|---|---|---|
+| **R1** (`Router0`) | `GigabitEthernet0/2` | `Switch0` `Fa2/1` (Dept 1) | Straight-Through | `192.168.10.1/24` |
+| **R1** (`Router0`) | `GigabitEthernet0/1` | `Switch1` `Fa2/1` (Server LAN) | Straight-Through | `192.168.40.1/24` |
+| **R1** (`Router0`) | `Serial0/0/0` | R2 `Serial0/0/0` | Serial **DCE** (`clock rate 64000`) | `10.0.12.1/30` |
+| **R1** (`Router0`) | `Serial0/0/1` | R3 `Serial0/0/0` | Serial **DCE** (`clock rate 64000`) | `10.0.13.1/30` |
+| **R2** (`Router1`) | `GigabitEthernet0/2` | `Switch2` `Fa2/1` (Dept 2) | Straight-Through | `192.168.20.1/24` |
+| **R2** (`Router1`) | `Serial0/0/0` | R1 `Serial0/0/0` | Serial DTE | `10.0.12.2/30` |
+| **R2** (`Router1`) | `Serial0/0/1` | R3 `Serial0/0/1` | Serial **DCE** (`clock rate 64000`) | `10.0.23.1/30` |
+| **R3** (`Router2`) | `GigabitEthernet0/2` | `Switch3` `Fa2/1` (Dept 3) | Straight-Through | `192.168.30.1/24` |
+| **R3** (`Router2`) | `GigabitEthernet0/0` | `Server1` `Fa0` (External) | Copper Crossover | `203.0.113.2/24` |
+| **R3** (`Router2`) | `Serial0/0/0` | R1 `Serial0/0/1` | Serial DTE | `10.0.13.2/30` |
+| **R3** (`Router2`) | `Serial0/0/1` | R2 `Serial0/0/1` | Serial DTE | `10.0.23.2/30` |
+
+*Original baseline preserved at `Packet-Tracer/Backup/topology-original.pkt`.*
 
 ---
 
@@ -479,7 +506,7 @@ exit
 ip nat inside source list 1 interface gigabitEthernet 0/2 overload
 ```
 
-These are example commands only. Actual interface names and NAT inside/outside assignments must match the final topology.
+These are example commands only. In the finalized topology (`Enterprise-Network.pkt`), R3's actual NAT interface mapping is: `GigabitEthernet0/2`, `Serial0/0/0`, and `Serial0/0/1` as `ip nat inside`, and `GigabitEthernet0/0` (`203.0.113.2/24`) as `ip nat outside`.
 
 ### Task C: External Routing
 
